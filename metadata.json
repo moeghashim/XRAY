@@ -1,0 +1,5 @@
+{
+  "name": "X-Ray Analyst",
+  "description": "An intelligent social media analysis tool that tags, categorizes, and determines the sentiment of X.com posts using Gemini 2.5 Flash.",
+  "requestFramePermissions": []
+}
