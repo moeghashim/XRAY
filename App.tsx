@@ -1,10 +1,11 @@
-import React, { useState, useMemo } from 'react';
-import { AnalysisStatus, PostAnalysis, PostCategory } from './types';
+import React, { useState, useMemo, useEffect } from 'react';
+import { AnalysisStatus, PostAnalysis, PostCategory, Language } from './types';
 import { analyzeContent } from './services/geminiService';
 import Header from './components/Header';
 import TweetCard from './components/TweetCard';
 import { 
   ArrowRight, 
+  ArrowLeft,
   Loader2, 
   Search, 
   Sparkles,
@@ -15,6 +16,78 @@ import {
   BookOpen,
   Newspaper
 } from 'lucide-react';
+
+// --- Translation Dictionary ---
+const TRANSLATIONS = {
+  en: {
+    feed: 'Feed',
+    inspiration: 'Inspiration',
+    learn: 'Learn',
+    news: 'News',
+    analyze: 'ANALYZE',
+    analyzing: 'ANALYZING',
+    inputPlaceholder: 'Paste Tweet URL or text to analyze...',
+    feedTitle: 'Feed',
+    feedSubtitle: 'Decoder',
+    visualSparks: 'Visual Sparks',
+    feynmanPaths: 'Feynman Paths',
+    briefings: 'Briefings',
+    descInspire: 'Creative takeaways and mood boards extracted from your feed.',
+    descLearn: 'Complex topics broken down into simple explanations and analogies.',
+    descNews: 'Fact-checked summaries and credibility scores.',
+    descNewsShort: 'Fact check',
+    filters: 'FILTERS',
+    all: 'ALL',
+    noContent: 'NO CONTENT FOUND IN THIS SECTION.',
+    estRead: 'EST. READ',
+    simplyPut: 'SIMPLY PUT',
+    analogy: 'ANALOGY',
+    learningGoal: 'LEARNING GOAL: COMPLETED',
+    spark: 'SPARK',
+    mood: 'MOOD',
+    actionItem: 'ACTION ITEM',
+    briefing: 'BRIEFING',
+    bias: 'BIAS',
+    credibility: 'CREDIBILITY',
+    potentialClickbait: 'POTENTIAL CLICKBAIT',
+    organicContent: 'ORGANIC CONTENT',
+    flipToCategorize: 'FLIP TO CATEGORIZE'
+  },
+  ar: {
+    feed: 'الرئيسية',
+    inspiration: 'إلهام',
+    learn: 'تعلم',
+    news: 'أخبار',
+    analyze: 'تحليل',
+    analyzing: 'جاري التحليل',
+    inputPlaceholder: 'ضع رابط التغريدة أو النص للتحليل...',
+    feedTitle: 'تحليل',
+    feedSubtitle: 'المحتوى',
+    visualSparks: 'شرارة إبداعية',
+    feynmanPaths: 'مسارات فاينمان',
+    briefings: 'ملخصات',
+    descInspire: 'أفكار إبداعية ولوحات مزاجية مستخلصة من المحتوى.',
+    descLearn: 'مواضيع معقدة مشروحة ببساطة باستخدام التشبيهات.',
+    descNews: 'ملخصات تم التحقق من صحتها مع درجات المصداقية.',
+    descNewsShort: 'تدقيق حقائق',
+    filters: 'تصفية',
+    all: 'الكل',
+    noContent: 'لا يوجد محتوى في هذا القسم.',
+    estRead: 'وقت القراءة',
+    simplyPut: 'ببساطة',
+    analogy: 'تشبيه',
+    learningGoal: 'هدف التعلم: مكتمل',
+    spark: 'إلهام',
+    mood: 'المزاج',
+    actionItem: 'خطوة عملية',
+    briefing: 'موجز',
+    bias: 'انحياز',
+    credibility: 'المصداقية',
+    potentialClickbait: 'عنصر جذب محتمل',
+    organicContent: 'محتوى عضوي',
+    flipToCategorize: 'اقلب للتصنيف'
+  }
+};
 
 const MOCK_DATA: PostAnalysis[] = [
   {
@@ -87,21 +160,6 @@ const MOCK_DATA: PostAnalysis[] = [
       credibility_score: 95
     }
   },
-   {
-    id: 'mock-4',
-    timestamp: Date.now() - 1000 * 60 * 60 * 5,
-    original_content: "Honestly, the amount of plastic packaging in 'eco-friendly' products is ironic and infuriating. We need systemic change. ♻️🗑️",
-    category: 'general',
-    media: { type: 'none', url: undefined, alt: undefined },
-    summary: "Critique of hypocrisy in eco-friendly product packaging.",
-    sentiment: { score: -0.5, label: 'Negative', explanation: 'Frustration.' },
-    tags: ['Sustainability', 'Environment'],
-    topics: ['Environmentalism', 'Marketing'],
-    tone: ['Critical'],
-    entities: [],
-    is_clickbait: false,
-    intent: 'Opinion/Advocacy'
-  },
   {
     id: 'mock-5',
     timestamp: Date.now() - 1000 * 60 * 60 * 12,
@@ -127,30 +185,6 @@ const MOCK_DATA: PostAnalysis[] = [
     }
   },
   {
-    id: 'mock-6',
-    timestamp: Date.now() - 1000 * 60 * 60 * 24,
-    original_content: "Beautiful morning hike up Mount Rainier. The air is so crisp today. Nature really is the best therapy. 🏔️🌲 #Hiking",
-    category: 'inspiration',
-    media: { 
-      type: 'image', 
-      url: 'https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?auto=format&fit=crop&q=80&w=800', 
-      alt: 'Mountain landscape' 
-    },
-    summary: "Appreciation post about a hiking experience.",
-    sentiment: { score: 0.95, label: 'Positive', explanation: 'Peaceful.' },
-    tags: ['Nature', 'Hiking', 'Wellness'],
-    topics: ['Outdoors', 'Mental Health'],
-    tone: ['Peaceful', 'Grateful'],
-    entities: ['Mount Rainier'],
-    is_clickbait: false,
-    intent: 'Personal/Share',
-     inspiration: {
-      mood: 'Serene, Organic, Fresh',
-      key_takeaway: 'Disconnecting often leads to better reconnection with work later.',
-      action_item: 'Schedule a screen-free block this weekend.'
-    }
-  },
-  {
     id: 'mock-7',
     timestamp: Date.now() - 1000 * 60 * 60 * 48,
     original_content: "Quantum Computing explained in 30 seconds: Imagine a coin spinning. It's heads AND tails until you catch it. That's a qubit. Normal bits are just heads OR tails on the table. ⚛️",
@@ -170,27 +204,6 @@ const MOCK_DATA: PostAnalysis[] = [
       analogy: "A spinning coin vs a coin lying flat.",
       why_it_matters: "Allows computers to calculate millions of possibilities at once rather than one by one."
     }
-  },
-  {
-    id: 'mock-8',
-    timestamp: Date.now() - 1000 * 60 * 60 * 100,
-    original_content: "Study shows 40% of remote workers feel more isolated than office workers. However, productivity is up 15%. The trade-off is real. 📊🏠",
-    category: 'news',
-    media: { type: 'none', url: undefined, alt: undefined },
-    summary: "Stats on remote work isolation vs productivity.",
-    sentiment: { score: -0.1, label: 'Mixed', explanation: 'Contrasting stats.' },
-    tags: ['Work', 'Remote', 'Study'],
-    topics: ['Work Culture', 'Productivity'],
-    tone: ['Analytical'],
-    entities: [],
-    is_clickbait: false,
-    intent: 'Inform',
-    news_context: {
-      headline: "The Remote Work Paradox: Efficiency vs. Loneliness",
-      fact_check: "Data aligns with recent Harvard Business Review findings (2024).",
-      bias_rating: "Center",
-      credibility_score: 88
-    }
   }
 ];
 
@@ -201,6 +214,15 @@ const App: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
   const [activeTag, setActiveTag] = useState<string | null>(null);
   const [viewMode, setViewMode] = useState<'all' | PostCategory>('all');
+  const [lang, setLang] = useState<Language>('en');
+
+  const t = TRANSLATIONS[lang];
+
+  // Effect to update the document direction
+  useEffect(() => {
+    document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr';
+    document.documentElement.lang = lang;
+  }, [lang]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -246,9 +268,14 @@ const App: React.FC = () => {
     return Array.from(tags).sort();
   }, [posts]);
 
+  const DirectionalArrowIcon = lang === 'ar' ? ArrowLeft : ArrowRight;
+
   return (
-    <div className="min-h-screen bg-brand-dark text-brand-text font-sans pb-20 selection:bg-brand-accent selection:text-brand-dark">
-      <Header />
+    <div 
+      className="min-h-screen bg-brand-dark text-brand-text font-sans pb-20 selection:bg-brand-accent selection:text-brand-dark"
+      dir={lang === 'ar' ? 'rtl' : 'ltr'}
+    >
+      <Header lang={lang} setLang={setLang} />
 
       <main className="container mx-auto px-4 max-w-7xl">
         
@@ -256,10 +283,10 @@ const App: React.FC = () => {
         <div className="flex justify-center mb-12">
           <div className="bg-brand-card border border-brand-border rounded-full p-1 inline-flex gap-1">
              {[
-               { id: 'all', icon: LayoutGrid, label: 'Feed' },
-               { id: 'inspiration', icon: Lightbulb, label: 'Inspiration', activeColor: 'bg-brand-inspire text-brand-dark' },
-               { id: 'learn', icon: BookOpen, label: 'Learn', activeColor: 'bg-brand-learn text-brand-dark' },
-               { id: 'news', icon: Newspaper, label: 'News', activeColor: 'bg-brand-news text-brand-dark' }
+               { id: 'all', icon: LayoutGrid, label: t.feed },
+               { id: 'inspiration', icon: Lightbulb, label: t.inspiration, activeColor: 'bg-brand-inspire text-brand-dark' },
+               { id: 'learn', icon: BookOpen, label: t.learn, activeColor: 'bg-brand-learn text-brand-dark' },
+               { id: 'news', icon: Newspaper, label: t.news, activeColor: 'bg-brand-news text-brand-dark' }
              ].map((tab) => (
                <button
                  key={tab.id}
@@ -281,19 +308,19 @@ const App: React.FC = () => {
         {viewMode === 'all' && (
           <div className="mb-12 max-w-3xl mx-auto animate-fade-in-up">
             <h2 className="text-4xl md:text-5xl font-bold text-center mb-6 text-white tracking-tight">
-              Feed <span className="text-brand-accent">Decoder</span>.
+              {t.feedTitle} <span className="text-brand-accent">{t.feedSubtitle}</span>.
             </h2>
             <form onSubmit={handleSubmit} className="relative group z-20">
               <div className="absolute -inset-1 bg-gradient-to-r from-brand-accent to-brand-accent2 rounded-lg blur opacity-25 group-hover:opacity-50 transition duration-1000 group-hover:duration-200"></div>
               <div className="relative flex items-stretch bg-brand-card rounded-lg border border-brand-border p-1 focus-within:border-brand-accent/50 transition-colors">
-                <div className="pl-4 flex items-center text-brand-muted">
+                <div className="ps-4 flex items-center text-brand-muted">
                   {input.startsWith('http') ? <Search size={20} /> : <Sparkles size={20} />}
                 </div>
                 <input
                   type="text"
                   value={input}
                   onChange={(e) => setInput(e.target.value)}
-                  placeholder="Paste Tweet URL or text to analyze..."
+                  placeholder={t.inputPlaceholder}
                   className="flex-1 bg-transparent border-none text-white px-4 py-4 focus:ring-0 placeholder:text-brand-muted/50 font-mono text-sm"
                 />
                 <button
@@ -305,7 +332,7 @@ const App: React.FC = () => {
                     <Loader2 className="animate-spin" size={20} />
                   ) : (
                     <>
-                      ANALYZE <ArrowRight size={20} />
+                      {t.analyze} <DirectionalArrowIcon size={20} />
                     </>
                   )}
                 </button>
@@ -327,11 +354,11 @@ const App: React.FC = () => {
                 viewMode === 'inspiration' ? 'text-brand-inspire' : 
                 viewMode === 'learn' ? 'text-brand-learn' : 'text-brand-news'
               }`}>
-                {viewMode === 'inspiration' ? 'Visual Sparks' : viewMode === 'learn' ? 'Feynman Paths' : 'Briefings'}
+                {viewMode === 'inspiration' ? t.visualSparks : viewMode === 'learn' ? t.feynmanPaths : t.briefings}
               </h2>
               <p className="text-brand-muted font-light">
-                 {viewMode === 'inspiration' ? 'Creative takeaways and mood boards extracted from your feed.' : 
-                  viewMode === 'learn' ? 'Complex topics broken down into simple explanations and analogies.' : 'Fact-checked summaries and credibility scores.'}
+                 {viewMode === 'inspiration' ? t.descInspire : 
+                  viewMode === 'learn' ? t.descLearn : t.descNews}
               </p>
            </div>
         )}
@@ -340,8 +367,8 @@ const App: React.FC = () => {
         {posts.length > 0 && (
           <div className="mb-8 overflow-x-auto pb-2 scrollbar-hide">
             <div className="flex items-center gap-2 min-w-max">
-              <div className="flex items-center gap-2 text-brand-muted text-xs font-mono uppercase mr-4">
-                <Filter size={14} /> Filters
+              <div className="flex items-center gap-2 text-brand-muted text-xs font-mono uppercase me-4">
+                <Filter size={14} /> {t.filters}
               </div>
               <button
                  onClick={() => setActiveTag(null)}
@@ -351,7 +378,7 @@ const App: React.FC = () => {
                      : 'bg-brand-card text-brand-muted border-brand-border hover:border-brand-text/50'
                  }`}
               >
-                ALL
+                {t.all}
               </button>
               {allTags.map(tag => (
                 <button
@@ -369,7 +396,7 @@ const App: React.FC = () => {
               {activeTag && (
                 <button 
                   onClick={() => setActiveTag(null)}
-                  className="ml-2 p-1.5 hover:bg-brand-border/50 rounded-full text-brand-muted transition-colors"
+                  className="ms-2 p-1.5 hover:bg-brand-border/50 rounded-full text-brand-muted transition-colors"
                 >
                   <X size={14} />
                 </button>
@@ -402,13 +429,15 @@ const App: React.FC = () => {
               data={post} 
               viewMode={viewMode}
               onTagClick={(tag) => setActiveTag(tag)}
+              lang={lang}
+              t={t}
             />
           ))}
 
           {filteredPosts.length === 0 && status !== AnalysisStatus.ANALYZING && (
             <div className="col-span-full py-20 text-center text-brand-muted opacity-50 border-2 border-dashed border-brand-border rounded-lg">
               <Sparkles className="mx-auto mb-4" size={48} strokeWidth={1} />
-              <p className="font-mono text-sm">NO CONTENT FOUND IN THIS SECTION.</p>
+              <p className="font-mono text-sm">{t.noContent}</p>
             </div>
           )}
           

@@ -1,4 +1,5 @@
 export type PostCategory = 'general' | 'inspiration' | 'learn' | 'news';
+export type Language = 'en' | 'ar';
 
 export interface PostAnalysis {
   id: string;
